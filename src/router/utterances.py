@@ -1,7 +1,9 @@
-import sys, os, logging, ast
+import sys
+import os
+import logging
+import ast
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 
-import asyncio
 from src.router.RouteMap import ThreadSafeMap
 from src.services.queryLangchain import fetchGptResponse
 import json
@@ -9,10 +11,13 @@ import json
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 # Import DATA_DIR lazily to avoid circular import issues
+
+
 def _get_utterances_path():
     """Get the path to utterances.json in the data directory."""
     from src.utlis.config import DATA_DIR
     return os.path.join(DATA_DIR, 'utterances.json')
+
 
 LLM_ROLE = """
 You are an expert utterance generator for an academic support system. Your job is to create realistic student user utterances that belong to a specific intent category so they can be used for semantic routing.
@@ -57,19 +62,20 @@ Your output must look exactly like this format:
 
 UTTERANCES = ThreadSafeMap()
 
+
 async def load_persisted_utterances():
     """Load persisted utterances from file into UTTERANCES map. Call from async startup hook."""
     utterances_path = _get_utterances_path()
-    
+
     # Fallback to old location if file doesn't exist in new location
     old_utterances_path = os.path.join(os.path.dirname(__file__), 'utterances.json')
-    
+
     path_to_load = utterances_path if os.path.exists(utterances_path) else old_utterances_path
-    
+
     if not os.path.exists(path_to_load):
         logging.info(f"No persisted utterances file found at {path_to_load}.")
         return
-    
+
     try:
         with open(path_to_load, 'r', encoding='utf-8') as f:
             persisted = json.load(f)
@@ -78,7 +84,7 @@ async def load_persisted_utterances():
         for name, utterances in persisted.items():
             await UTTERANCES.set(name, utterances)
         logging.info(f"Loaded {len(persisted)} persisted utterances from {path_to_load}")
-        
+
         # If we loaded from old location, copy to new location for next time
         if path_to_load == old_utterances_path and path_to_load != utterances_path:
             try:
@@ -90,6 +96,7 @@ async def load_persisted_utterances():
                 logging.warning(f"Could not copy utterances to new location: {copy_err}")
     except Exception as e:
         logging.error(f"Failed to load persisted utterances: {e}", exc_info=True)
+
 
 async def create_utterances(query):
     try:

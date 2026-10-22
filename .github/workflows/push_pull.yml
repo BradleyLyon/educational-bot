@@ -101,9 +101,6 @@ jobs:
       - name: Lint (blocking, rules in .flake8)
         run: flake8 src/
 
-      - name: Style report (non-blocking)
-        run: flake8 src/ --select=E,W,F --exit-zero --statistics --count
-
       - name: Wait for Postgres
         env:
           POSTGRES_USER: ${{ secrets.CI_POSTGRES_USER }}

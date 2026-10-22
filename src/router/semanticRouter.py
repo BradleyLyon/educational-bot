@@ -1,7 +1,9 @@
 from semantic_router import Route
 from semantic_router.routers import SemanticRouter as AurelioSemanticRouter
 from semantic_router.encoders import LocalEncoder
-import os, sys, logging, inspect 
+import os
+import sys
+import logging
 
 # Adding path to ensure utils and backend are detected
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -10,33 +12,32 @@ from utlis.prompts import PROMPTS
 from backend.modelsPydantic import QueryRequest
 from databases.chroma.modelsChroma import generate_embedding
 from services.queryLangchain import fetchGptResponse
-from router.utterances import UTTERANCES
-from fastapi import HTTPException
 
 from router.RouteMap import ThreadSafeMap
 
 # Logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 ROLE_ROUTES = {
-    "student":["course_materials", "mental_support"],
-    "professor":["course_materials","teaching_support"]
+    "student": ["course_materials", "mental_support"],
+    "professor": ["course_materials", "teaching_support"]
 }
 
-PROFILE_ROUTES_MAP={
-    "course_materials":["material_info_rt"],
-    "teaching_support":["progress_report","problem_solve_rt"],
-    "mental_support":["mental_support_rt"]
+PROFILE_ROUTES_MAP = {
+    "course_materials": ["material_info_rt"],
+    "teaching_support": ["progress_report", "problem_solve_rt"],
+    "mental_support": ["mental_support_rt"]
 }
+
 
 class SemanticRouter:
     def __init__(self, crud):
         os.environ["OPENAI_API_KEY"] = OPENAI_API_KEY
-        
+
         # Set up variables
         self.crud = crud
         self.encoder = LocalEncoder()
-        self.route_layer_cache = {} # Cache for route layers per role
-        self.response_map_cache = {} # Cache for response maps per role
+        self.route_layer_cache = {}  # Cache for route layers per role
+        self.response_map_cache = {}  # Cache for response maps per role
         self.routes = []
         self.route_layer = None
 
@@ -47,17 +48,17 @@ class SemanticRouter:
             "problem_solve_rt": self.problem_solve_guidance,
             "mental_support_rt": self.mental_support_guidance,
         }
- 
+
     # Response functions
     async def progress_report_guidance(self, request=None):
         return "Tracking your submitted labs and reviewing feedback will help ensure steady progress."
- 
+
     async def problem_solve_guidance(self, request=None):
         return "Let me help you work through this problem step by step."
- 
+
     async def material_info_guidance(self, request=None):
         return "Here's the course material you requested."
- 
+
     async def mental_support_guidance(self, request=None):
         return "I'm here to support your wellbeing. Let's talk about what's on your mind."
 
@@ -73,7 +74,7 @@ class SemanticRouter:
                 except Exception as e:
                     logging.error(f"Semantic Router Layer Startup Error: {e}")
                     raise RuntimeError(f"Failed to sync route layer: {e}") from e
- 
+
     # has to change entirely
     def _setup_routes(self, routes: ThreadSafeMap):
         """Initialize routes and route layer"""
@@ -89,7 +90,7 @@ class SemanticRouter:
         self.route_layer.routes = list(self.routes)
         logging.info(f"Successfully setup routes: {self.route_layer.routes}")
         return {"status": "routes setup", "routes": [r.name for r in router_routes]}
-    
+
     def add_route(self, name, utterances):
         # route_layer may be None; log current known route names
         current_routes = getattr(self.route_layer, 'routes', self.routes)
@@ -107,10 +108,9 @@ class SemanticRouter:
                 logging.error(f'Add Route Error: {e}')
         logging.info(f"Successfully added routes: {self.route_layer.routes}")
 
-
     async def fallback_response(self, request=None):
         return "I'm not sure I understood that. Could you rephrase or ask something more specific?"
-        
+
     async def generate_expert_response(self, request, collection_name, prompt_name):
         """Generates response using LLM and relevant documents"""
         query_embedding = await generate_embedding(request.query)
@@ -142,18 +142,21 @@ class SemanticRouter:
                 normalized = route
             elif isinstance(route, str):
                 # router returned the matched route name as a string
-                class _R: pass
+                class _R:
+                    pass
                 r = _R()
                 r.name = route
                 normalized = r
             elif isinstance(route, dict) and "name" in route:
-                class _R: pass
+                class _R:
+                    pass
                 r = _R()
                 r.name = route.get("name")
                 normalized = r
             else:
                 # fallback: coerce to string as the route name
-                class _R: pass
+                class _R:
+                    pass
                 r = _R()
                 r.name = str(route)
                 normalized = r
@@ -165,8 +168,10 @@ class SemanticRouter:
 
         except Exception as e:
             logging.error(f"Error processing query: {request.query} | Error: {e}")
-            return {"error": str(e)} 
+            return {"error": str(e)}
 
 # Factory function to create router instance
+
+
 def create_router(crud):
     return SemanticRouter(crud)

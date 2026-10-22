@@ -1,11 +1,10 @@
-import os, asyncio
+import os
+import asyncio
 from openai import OpenAI
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from langchain.prompts import PromptTemplate
 from langchain.chains import RetrievalQA
 from langchain_community.vectorstores import Chroma
-from langchain_community.embeddings.sentence_transformer import SentenceTransformerEmbeddings
-from langchain_core.caches import BaseCache
 from utlis.config import (
     DB_PATH,
     DISTANCE_THRESHOLD,
@@ -17,6 +16,7 @@ import logging
 import sys
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+
 
 def create_llm():
     return ChatOpenAI(
@@ -30,6 +30,7 @@ def create_llm():
 
 def create_openai_client():
     return OpenAI(api_key=require_openai_api_key())
+
 
 MAX_CONTEXT_DOCS = 3
 MAX_CHARS_PER_DOC = 1500
@@ -48,11 +49,12 @@ def _truncate_documents(documents, max_docs=MAX_CONTEXT_DOCS, max_chars=MAX_CHAR
         trimmed.append(text)
     return trimmed
 
+
 '''
 Here, three different versions of the fetchGptResponse function are defined.
 From the average of testing the time taken for each version, here are the average time:
-fetchLangchainResponse: 2.840806246	
-fetchGptResponseTwo: 4.176655531	
+fetchLangchainResponse: 2.840806246
+fetchGptResponseTwo: 4.176655531
 fetchGptResponse: 3.762374473
 '''
 
@@ -72,7 +74,7 @@ async def fetchGptResponse(query, role, data=None):
             ("user", query),
         ],
     )
-        
+
     if isinstance(data, dict):
         context.update(data)
 
@@ -125,13 +127,13 @@ async def fetchGptResponse(query, role, data=None):
 
 async def fetchLangchainResponse(query, collection_name, top_k=10):
     llm = create_llm()
-    embedding_model = OpenAIEmbeddings(model="text-embedding-ada-002", api_key= require_openai_api_key,)
+    embedding_model = OpenAIEmbeddings(model="text-embedding-ada-002", api_key=require_openai_api_key,)
     # embedding_model = SentenceTransformerEmbeddings(model="all-MiniLM-L6-v2")
 
     # Initialize the ChromaDB client and retriever
     client = Chroma(
         embedding_function=embedding_model,
-        persist_directory=DB_PATH, 
+        persist_directory=DB_PATH,
         collection_name=str(collection_name)
     )
 
@@ -141,10 +143,10 @@ async def fetchLangchainResponse(query, collection_name, top_k=10):
             llm=llm,
             chain_type="stuff",
             retriever=client.as_retriever(
-                search_type="similarity_score_threshold", 
+                search_type="similarity_score_threshold",
                 search_kwargs={"k": top_k, "score_threshold": DISTANCE_THRESHOLD}
             ),
-            verbose=True, 
+            verbose=True,
             return_source_documents=True,
         )
 
@@ -179,7 +181,7 @@ async def fetchGptResponseTwo(query, role, data=[]):
         data = []
 
     client = create_openai_client()
-    
+
     messages = [
         {"role": "system", "content": role},
         {"role": "user", "content": f"Here are the relevant information: {str(data)}"},
@@ -197,7 +199,7 @@ async def fetchGptResponseTwo(query, role, data=[]):
         print(f"Response from OpenAI: {response}")
         assistant_reply = response.choices[0].message.content
         return assistant_reply
-    
+
     except Exception as e:
         print(f"Error with fetching GPT response: {e}")
         return "I'm sorry, I couldn't find an answer to that question."

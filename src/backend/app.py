@@ -1,11 +1,12 @@
 # app.py
 
-import httpx, uvicorn, chromadb, time, asyncio
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Body, Depends , Request
+import uvicorn
+import time
+import asyncio
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Body, Depends, Request
 from typing import Union, List, Any
 from datetime import datetime, timezone
 from utlis.pdf_helpers import read_pdf_text
-from databases.chroma.modelsChroma import generate_embedding
 from router.utterances import UTTERANCES, load_persisted_utterances
 
 import sys
@@ -15,14 +16,13 @@ import subprocess
 
 # from router.semanticRouter import process_query
 from router.semanticRouter import create_router
-from router.utterances import create_utterances, UTTERANCES
+from router.utterances import create_utterances
 from backend.modelsPydantic import (
-    QueryResponse, QueryRequest, UpdateChannelInfo, UpdateChatHistory, 
+    QueryRequest, UpdateChannelInfo, UpdateChatHistory,
     UpdateGuildInfo, UpdateMemberInfo, UpdateChannelList, CollectionCreate,
     UserCreate, UserResponse
 )
 from services.queryLangchain import fetchGptResponse
-from services.nlpTools import TextProcessor
 from databases.chroma.crudChroma import CRUD
 from databases.chroma.modelsChroma import (
     generate_embedding, ChatHistory, GuildInfo, ChannelInfo, MemberInfoChannel, ChannelList
@@ -50,6 +50,7 @@ crud = CRUD()
 postgres_crud = PostgresCRUD()
 semantic_router = create_router(crud)
 app.add_middleware(RoleMiddleware, audience="your-audience")
+
 
 def get_db():
     db = postgres_crud.get_connection()
@@ -89,12 +90,13 @@ async def startup_event():
     try:
         # Load persisted utterances from file into the UTTERANCES map
         await load_persisted_utterances()
-        
+
         # Pre-load persisted utterances into the router at startup
         routes = await UTTERANCES.snapshot()
         if routes:
             logging.info("Scheduling background preload of routes from UTTERANCES on startup")
             # Run heavy init in a background thread so startup doesn't block
+
             def _bg_setup():
                 try:
                     semantic_router._setup_routes(routes)
@@ -104,6 +106,7 @@ async def startup_event():
             asyncio.get_event_loop().create_task(asyncio.to_thread(_bg_setup))
     except Exception as e:
         logging.error(f"Failed to preload routes at startup: {e}")
+
 
 @app.get("/health")
 async def health():
@@ -124,7 +127,8 @@ async def health():
         "response_time_ms": round((time.perf_counter() - started) * 1000, 2),
     }
 
-@app.post('/channel_query') #, response_model=QueryResponse
+
+@app.post('/channel_query')  # , response_model=QueryResponse
 async def channel_query(request: QueryRequest):
     try:
         query_embedding = await generate_embedding(request.query)
@@ -157,7 +161,8 @@ async def channel_query(request: QueryRequest):
         logging.error(f"Error with channel related question: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post('/setup_routes') # sets the routes in the router
+
+@app.post('/setup_routes')  # sets the routes in the router
 async def setup_routes(routes: dict = Body(...)):
     try:
         logging.info("Attempting to setup routes\n")
@@ -170,7 +175,8 @@ async def setup_routes(routes: dict = Body(...)):
         logging.error(f"Error with setting up routes: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post('/resource_query') #, response_model=QueryResponse
+
+@app.post('/resource_query')  # , response_model=QueryResponse
 async def resource_query(request: QueryRequest):
     try:
         # response = await process_query(crud, request)
@@ -188,7 +194,7 @@ async def resource_query(request: QueryRequest):
 
         if response is None:
             raise ValueError("Process_query returned none")
-    
+
         # Limit the documents sent to the LLM by doing a similarity search
         query = request.query
         query_embedding = await generate_embedding(query)
@@ -214,8 +220,8 @@ async def resource_query(request: QueryRequest):
         }
 
         answer = await fetchGptResponse(
-                    query, PROMPTS['expert_instruction'], combined_data
-                )        
+            query, PROMPTS['expert_instruction'], combined_data
+        )
         logging.info(f"Answer: {answer}")
         return {'answer': answer}
 
@@ -223,7 +229,7 @@ async def resource_query(request: QueryRequest):
         logging.error(f"Error with course material related question: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-    
+
 @app.post('/update_chat_history')
 async def update_chat_history(request: UpdateChatHistory):
     all_messages = request.all_messages
@@ -247,7 +253,7 @@ async def update_chat_history(request: UpdateChatHistory):
                 document, embedding = await chat_info.to_document()
             except Exception as e:
                 logging.error(f"Error with updating chat history: {e}")
-            
+
             chat_history.append({
                 "collection_name": f"chat_history_{message_info.get('channel_id')}",
                 "document": document,
@@ -260,8 +266,11 @@ async def update_chat_history(request: UpdateChatHistory):
     except Exception as e:
         logging.error(f"Error with saving chat history: {e}")
 
-    logging.info(f"Update complete, {total_messages} messages from {len(all_messages)} channels are loaded to the database.")
+    logging.info(
+        f"Update complete, {total_messages} messages from {len(all_messages)} channels are loaded to the database."
+    )
     return {"status": "Update complete"}
+
 
 @app.post('/update_info')
 async def update_info(request: Union[UpdateGuildInfo, UpdateChannelInfo, UpdateMemberInfo, UpdateChannelList]):
@@ -273,15 +282,15 @@ async def update_info(request: Union[UpdateGuildInfo, UpdateChannelInfo, UpdateM
         elif isinstance(request, UpdateChannelInfo):
             collection_name = f"channel_info_{request.guild_id}"
             info = ChannelInfo(request.model_dump())
-        
+
         elif isinstance(request, UpdateMemberInfo):
             collection_name = f"member_info_{request.channel_id}"
             info = MemberInfoChannel(request.model_dump())
-        
+
         elif isinstance(request, UpdateChannelList):
             collection_name = f"channel_list_{request.guild_id}"
             info = ChannelList(request.model_dump())
-        
+
         document, embedding = await info.to_document()
         data = {
             "collection_name": collection_name,
@@ -296,6 +305,7 @@ async def update_info(request: Union[UpdateGuildInfo, UpdateChannelInfo, UpdateM
     logging.info(f"Info updated for {collection_name}")
     return {"status": "Update complete"}
 
+
 @app.post('/collections')
 async def create_collection(payload: CollectionCreate):
     name = payload.name
@@ -308,7 +318,7 @@ async def create_collection(payload: CollectionCreate):
         )
     description = payload.description if payload.description is not None else ""
     metadata = payload.metadata if payload.metadata is not None else {}
-    
+
     try:
         result = await crud.create_collection(
             name=name,
@@ -332,7 +342,7 @@ async def create_collection(payload: CollectionCreate):
         await create_utterances(query)
     except Exception as e:
         logging.error(f"Failed to generate utterances for collection '{name}': {e}")
-    
+
     new_utterances = await UTTERANCES.get(name)
 
     if new_utterances:
@@ -345,12 +355,14 @@ async def create_collection(payload: CollectionCreate):
         raise HTTPException(status_code=404, detail=info["error"])
     return info
 
+
 @app.get('/collections')
 async def list_collections():
     result = await crud.list_collections()
     if isinstance(result, dict) and result.get("error"):
         raise HTTPException(status_code=500, detail=result["error"])
     return result
+
 
 @app.get('/collections/{name}')
 async def get_collection(name: str):
@@ -359,6 +371,7 @@ async def get_collection(name: str):
         raise HTTPException(status_code=404, detail=info["error"])
     return info
 
+
 @app.delete('/collections/{name}')
 async def delete_collection(name: str):
     result = await crud.delete_collection(name)
@@ -366,39 +379,43 @@ async def delete_collection(name: str):
         raise HTTPException(status_code=404, detail=result["error"])
     return result
 
+
 @app.post('/load_course_materials')
 async def load_course_materials():
     file_path = os.getenv('PDF_OUTPUT_DIR', '/app/pdfs')
     logging.info(f"load_course_materials: Using PDF_OUTPUT_DIR={file_path}")
     collection_name = "course_materials"
     try:
-        data = await crud.save_pdfs(file_path, collection_name) 
+        data = await crud.save_pdfs(file_path, collection_name)
 
         # Check if data is None or empty
         if not data:
-            logging.warning(f"No PDF data returned from save_pdfs. Directory may be empty or not exist.")
+            logging.warning("No PDF data returned from save_pdfs. Directory may be empty or not exist.")
             return {"message": "No PDFs found to load.", "status": "warning"}
 
         # save the data to the database in chunks of ten documents
         chunk_size = 10
         for i in range(0, len(data), chunk_size):
-            await crud.save_to_db(data[i:i+chunk_size])
+            await crud.save_to_db(data[i:i + chunk_size])
 
         logging.info(f"Successfully loaded {len(data)} PDF chunks into Chroma.")
         return {"message": f"PDFs loaded successfully. {len(data)} chunks saved."}
-    
+
     except Exception as e:
         logging.error(f"app.py: Error with loading PDFs: {e}")
         return {"message": f"Failed to load PDFs: {str(e)}", "status": "error"}, 500
+
 
 def _user_response(user):
     if not user or not user.get("success") or not user.get("data"):
         return None
     return user["data"]
 
+
 def _validate_discord_user(user_data: UserCreate):
     if user_data.role != "student":
         raise HTTPException(status_code=403, detail="Discord users must have the student role")
+
 
 @app.post("/api/users", response_model=UserResponse)
 async def create_discord_user(user_data: UserCreate, db: Any = Depends(get_db)):
@@ -420,12 +437,14 @@ async def create_discord_user(user_data: UserCreate, db: Any = Depends(get_db)):
         raise HTTPException(status_code=500, detail="User was created but could not be retrieved")
     return user
 
+
 @app.get("/api/users/{username}", response_model=UserResponse)
 async def get_discord_user(username: str, db: Any = Depends(get_db)):
     user = _user_response(postgres_crud.get_user(db=db, username=username))
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     return user
+
 
 @app.post("/api/users/batch", response_model=List[UserResponse])
 async def create_users_batch(users_data: List[UserCreate], db: Any = Depends(get_db)):
@@ -450,14 +469,14 @@ async def create_users_batch(users_data: List[UserCreate], db: Any = Depends(get
             raise HTTPException(status_code=500, detail="User was created but could not be retrieved")
         processed.append(user)
     return processed
-    
+
 # @app.post('/upload_materials')
 # async def upload_course_materials(collection_name: str):
 #     try:
 #         collection = await crud.create_collection(collection_name)
 #         # data = await crud.save_pdfs(file_path, collection_name)
 
-#         data =  
+#         data =
 
 #         # save the data to the database in chunks of ten documents
 #         chunk_size = 10
@@ -465,13 +484,16 @@ async def create_users_batch(users_data: List[UserCreate], db: Any = Depends(get
 #             await crud.save_to_db(data[i:i+chunk_size])
 
 #         return {"message": "PDFs loaded successfully."}
-    
+
 #     except Exception as e:
 #         logging.error(f"app.py: Error with loading PDFs: {e}")
 #         return {"message": "Failed to load PDFs."}
 
+
 @app.post("/upload_pdfs")
-async def upload_multiple_pdfs(files: List[UploadFile] = File(...), collection_name: str = Form(...), user: str = Form(...)):
+async def upload_multiple_pdfs(
+    files: List[UploadFile] = File(...), collection_name: str = Form(...), user: str = Form(...)
+):
     """
     Handles the upload of multiple PDF files.
     """
@@ -480,7 +502,9 @@ async def upload_multiple_pdfs(files: List[UploadFile] = File(...), collection_n
 
     for file in files:
         if file.content_type != "application/pdf":
-            raise HTTPException(status_code=400, detail=f"Invalid file type for {file.filename}. Only PDFs are allowed.")
+            raise HTTPException(
+                status_code=400, detail=f"Invalid file type for {file.filename}. Only PDFs are allowed."
+            )
         try:
             text = await read_pdf_text(file)
             file_embeddings = await generate_embedding(text)
@@ -490,20 +514,20 @@ async def upload_multiple_pdfs(files: List[UploadFile] = File(...), collection_n
 
             chunk_size = 10
             for i in range(0, len(data), chunk_size):
-                await crud.save_to_db(data[i:i+chunk_size])
+                await crud.save_to_db(data[i:i + chunk_size])
 
             logging.info(f"PDFs saved successfully for user {user} to collection {collection_name}.")
             processed_files.append(file.filename)
         except Exception as e:
             logging.error(f"app.py: Error with uploading PDFs: {e}")
             failed_files.append({"filename": file.filename, "error": str(e)})
-    
+
     if failed_files:
         raise HTTPException(
-            status_code=500, 
+            status_code=500,
             detail=f"Failed to process {len(failed_files)} file(s): {failed_files}"
         )
-    
+
     return {
         "message": "PDFs uploaded and saved successfully.",
         "collection": collection_name,
@@ -512,22 +536,23 @@ async def upload_multiple_pdfs(files: List[UploadFile] = File(...), collection_n
         "user": user
     }
 
-@app.post('/grading_expert') #, response_model=QueryResponse
+
+@app.post('/grading_expert')  # , response_model=QueryResponse
 async def grading_expert(file: UploadFile = File(...)):
     file_embeddings = None
 
-
     try:
         if file.content_type != "application/pdf":
-            raise HTTPException(status_code=400, detail=f"Invalid file type for {file.filename}. Only PDFs are allowed.")
+            raise HTTPException(
+                status_code=400, detail=f"Invalid file type for {file.filename}. Only PDFs are allowed."
+            )
 
         text = await read_pdf_text(file)
         file_embeddings = await generate_embedding(text)
-    
+
         if not file_embeddings:
             raise HTTPException(status_code=500, detail="Failed to generate file embeddings.")
-        
-        
+
         # Use similarity search to pick the most relevant rubric items (prevents sending everything)
         similar = await crud.get_data_by_similarity("grading_expert", file_embeddings, top_k=5)
         rubric_texts = []
@@ -555,14 +580,13 @@ async def grading_expert(file: UploadFile = File(...)):
 
         # Use a short query instead of the entire PDF text
         query = "Grade this student submission according to the rubric."
-        answer = await fetchGptResponse(query, PROMPTS['grading_expert'], combined_data)        
+        answer = await fetchGptResponse(query, PROMPTS['grading_expert'], combined_data)
         logging.info(f"Answer: {answer}")
         return {'answer': answer}
 
     except Exception as e:
         logging.error(f"Error grading submission: {e}")
         raise HTTPException(status_code=500, detail=str(e))
-
 
 
 @app.post("/query")

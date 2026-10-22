@@ -6,10 +6,10 @@ from datetime import datetime as dt
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 from dotenv import load_dotenv
-import argparse
 
 # Load environment variables from .env file
 load_dotenv()
+
 
 def extract_reactions(reactions):
     extracted_reactions = []
@@ -20,16 +20,18 @@ def extract_reactions(reactions):
         })
     return extracted_reactions
 
+
 def get_workspace_info(client):
     try:
         response = client.auth_test()
         team_name = response['team']
         team_id = response['team_id']
         return team_name, team_id
-    
+
     except SlackApiError as e:
         print(f"Error fetching workspace name: {e.response['error']}")
         return None
+
 
 def extract_messages(client, channel_id):
     try:
@@ -73,10 +75,12 @@ def extract_messages(client, channel_id):
         })
     return extracted_messages
 
+
 def save_to_json(data, name, path):
     file_path = os.path.join(path, name)
     with open(file_path, 'w') as json_file:
         json.dump(data, json_file, indent=4)
+
 
 def get_channel_id(client, channel_name):
     cursor = None
@@ -93,6 +97,7 @@ def get_channel_id(client, channel_name):
                 break
     except SlackApiError as e:
         print(f"Error: {e.response['error']}")
+
 
 def list_all_channels(client):
     cursor = None
@@ -111,13 +116,14 @@ def list_all_channels(client):
     channel_names = [channel['name'] for channel in channels]
     return channel_names
 
+
 def main(
         token_name: str = "ZUCKER"
 ):
     # Set your Slack API token
     SLACK_USER_TOKEN = os.getenv(f"{token_name}_USER_TOKEN")
     client = WebClient(token=SLACK_USER_TOKEN)
-    
+
     workspace_name, workspace_id = get_workspace_info(client)
     channel_names = list_all_channels(client)
     channel_ids = {}
@@ -151,7 +157,8 @@ def main(
         save_to_json(messages, f'{channel_id}.json', path)
 
     # save channel names and ids to a json file
-    save_to_json(channel_ids, f'channel_list.json', path)
+    save_to_json(channel_ids, 'channel_list.json', path)
+
 
 if __name__ == '__main__':
     fire.Fire(main)

@@ -1,4 +1,8 @@
-import asyncio, uvicorn, sys, os, discord, subprocess
+import asyncio
+import uvicorn
+import sys
+import os
+import discord
 from discord.ext import commands
 from community_apps.getMessageDiscord import DiscordBot
 from backend.app import app as fastapi_app
@@ -8,9 +12,6 @@ from utlis.config import require_discord_token
 import httpx
 import logging
 from router.utterances import UTTERANCES
-
-# temp
-from databases.chroma.crudChroma import CRUD
 
 sys.path.append(os.path.join(os.path.dirname(__file__), 'src'))
 
@@ -23,18 +24,23 @@ intents.members = True
 intents.message_content = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 
-# Initialize your Discord bot class 
+# Initialize your Discord bot class
 discord_bot = DiscordBot(bot)
 
 # Function to run FastAPI server
+
+
 async def run_fastapi():
     config = uvicorn.Config(fastapi_app, host="0.0.0.0", port=8000, log_level="info")
     server = uvicorn.Server(config)
     await server.serve()
 
 # Function to run the Discord bot
+
+
 async def run_discord_bot():
     await bot.start(require_discord_token())
+
 
 async def wait_for_backend(timeout=10):
     start = asyncio.get_event_loop().time()
@@ -73,6 +79,8 @@ async def on_member_join(member):
         logging.error("Failed to register Discord member %s: %s", member.id, exc)
 
 # Main function to run both FastAPI and Discord bot concurrently
+
+
 async def main():
     routes = ThreadSafeMap()
 
@@ -118,7 +126,6 @@ async def main():
 
     # Main instance of the map
 
-    
 
 # Entry point
 if __name__ == "__main__":

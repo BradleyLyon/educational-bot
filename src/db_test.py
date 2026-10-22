@@ -13,4 +13,4 @@ for col in collections:
 
     for i, (doc_id, doc) in enumerate(zip(results.get("ids", []), results.get("documents", []))):
         snippet = (doc[:80] + "...") if len(doc) > 80 else doc
-        print(f"     {i+1}. ID={doc_id}, Content: {snippet}")
+        print(f"     {i + 1}. ID={doc_id}, Content: {snippet}")

@@ -1,17 +1,18 @@
 import psycopg2
 from psycopg2 import pool
 import os
-from psycopg2.extras import RealDictCursor #changes fetch returns to a dict
+from psycopg2.extras import RealDictCursor  # changes fetch returns to a dict
 from dotenv import load_dotenv
 import logging
 
-load_dotenv(override = True)
+load_dotenv(override=True)
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
 class PostgresCRUD():
     _pool = None  # Class variable to store pool
-    
+
     @classmethod
     def init_pool(cls):
         """Initialize connection pool once at startup"""
@@ -19,15 +20,15 @@ class PostgresCRUD():
             cls._pool = pool.SimpleConnectionPool(
                 1,  # Minimum 1 connection
                 20,  # Maximum 20 connections
-                dbname=os.getenv("POSTGRES_DB","educational-bot"),
-                user=os.getenv("POSTGRES_USER","postgres"),
+                dbname=os.getenv("POSTGRES_DB", "educational-bot"),
+                user=os.getenv("POSTGRES_USER", "postgres"),
                 password=os.getenv("POSTGRES_PASSWORD"),
                 host=os.getenv("POSTGRES_HOST"),
                 port=os.getenv("POSTGRES_PORT"),
                 cursor_factory=RealDictCursor
             )
             logger.info("Connection pool initialized (1-20 connections)")
-    
+
     def get_connection(self):
         """Get connection from pool"""
         self.init_pool()
@@ -38,14 +39,14 @@ class PostgresCRUD():
         except pool.PoolError:
             logger.error("No available connections in pool")
             raise
-    
+
     @staticmethod
     def return_connection(db):
         """Return connection to pool"""
         if PostgresCRUD._pool:
             PostgresCRUD._pool.putconn(db)
             logger.info("Returned connection to pool")
-    
+
     async def ping(self):
         """Simple health check - tests database connectivity."""
         db = None
@@ -61,7 +62,7 @@ class PostgresCRUD():
         finally:
             if db:
                 self.return_connection(db)
-    
+
     def create_user(self, db, username, email, role, default_collection=None):
         valid_roles = {"ta", "student", "professor", "admin"}
         if role not in valid_roles:
@@ -131,7 +132,7 @@ class PostgresCRUD():
                 if updated is None:
                     logger.warning(f"User with ID {user_id} not found for update")
                     return {"success": False, "error": "User not found"}
-                
+
                 logger.info(f"User with ID {user_id} updated successfully")
                 return {"success": True, "message": "User updated successfully!", "data": updated}
         except psycopg2.Error as e:
@@ -147,7 +148,7 @@ class PostgresCRUD():
                 deleted = cur.fetchone()
                 db.commit()
                 if deleted is None:
-                    logger.warning(f"User with ID {user_id} not found for deletion") 
+                    logger.warning(f"User with ID {user_id} not found for deletion")
                     return {"success": False, "error": "User not found"}
                 logger.info(f"User with ID {user_id} deleted successfully")
             return {"success": True, "message": "User deleted successfully!", "data": deleted}

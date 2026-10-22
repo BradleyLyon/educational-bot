@@ -1,5 +1,4 @@
 # modelsChroma.py
-import asyncio
 from langchain.schema import Document
 from langchain_openai import OpenAIEmbeddings
 from langchain_community.embeddings.sentence_transformer import SentenceTransformerEmbeddings
@@ -15,14 +14,16 @@ if not logger.hasHandlers():
     logger.addHandler(handler)
 
 # embedding model options
-async def generate_embedding(text, option = "openai"):
+
+
+async def generate_embedding(text, option="openai"):
     preview = text[:100]
     logger.info("Generating embeddings (len=%d, preview=%r)", len(text), preview)
     if option == "openai":
         embedding_model = OpenAIEmbeddings(model="text-embedding-ada-002")
     else:
         embedding_model = SentenceTransformerEmbeddings(model="all-MiniLM-L6-v2")
-    
+
     return embedding_model.embed_query(text)
 
 '''
@@ -32,10 +33,12 @@ async def generate_embedding(text, option = "openai"):
 
 # Store the general information for a guild (server)
 # collection name: guild_info
+
+
 class GuildInfo:
     def __init__(self, data):
         self.guild_id = data['guild_id']
-        self.guild_name = data['guild_name']   
+        self.guild_name = data['guild_name']
         self.guild_purpose = data.get('guild_purpose', 'null')
         self.number_of_channels = data['number_of_channels']
         self.number_of_members = data['number_of_members']
@@ -44,9 +47,9 @@ class GuildInfo:
     async def to_document(self):
         embedding = await generate_embedding(self.guild_purpose)
         return Document(
-            page_content=self.guild_purpose, 
+            page_content=self.guild_purpose,
             metadata={
-                'id': self.guild_id, # id
+                'id': self.guild_id,  # id
                 'guild_name': self.guild_name,
                 'number_of_channels': self.number_of_channels,
                 'number_of_members': self.number_of_members,
@@ -56,6 +59,8 @@ class GuildInfo:
 
 # Store the general information for a channel
 # collection name: channel_info_{guild_id}
+
+
 class ChannelInfo:
     def __init__(self, data):
         self.channel_id = data['channel_id']
@@ -71,9 +76,9 @@ class ChannelInfo:
     async def to_document(self):
         embedding = await generate_embedding(self.channel_purpose)
         return Document(
-            page_content=self.channel_purpose, 
+            page_content=self.channel_purpose,
             metadata={
-                'id': self.channel_id, # id
+                'id': self.channel_id,  # id
                 'guild_id': self.guild_id,
                 'channel_name': self.channel_name,
                 'number_of_messages': self.number_of_messages,
@@ -86,6 +91,8 @@ class ChannelInfo:
 
 # Store the general information for a member in a channel
 # collection name: member_info_{channel_id}
+
+
 class MemberInfoChannel:
     def __init__(self, data):
         self.user_id = data['user_id']
@@ -99,7 +106,7 @@ class MemberInfoChannel:
     async def to_document(self):
         embedding = await generate_embedding(self.user_description)
         return Document(
-            page_content=self.user_description, 
+            page_content=self.user_description,
             metadata={
                 'id': self.user_id,
                 'channel_id': self.channel_id,
@@ -115,7 +122,7 @@ class MemberInfoChannel:
 # collection name: channel_list_{guild_id}
 class ChannelList:
     def __init__(self, data):
-        self.user_id = data['user_id']   
+        self.user_id = data['user_id']
         self.user_name = data['user_name']
         self.guild_id = data['guild_id']
         self.channel_ids = data['channel_ids']
@@ -125,7 +132,7 @@ class ChannelList:
         content = str(self.user_id) + "_" + self.user_name
         embedding = await generate_embedding(content)
         return Document(
-            page_content= content, 
+            page_content=content,
             metadata={
                 'id': self.user_id,
                 'user_name': self.user_name,
@@ -136,6 +143,8 @@ class ChannelList:
 
 # Stores the chat history for each channel id
 # collection name: chat_history_{channel_id}
+
+
 class ChatHistory:
     def __init__(self, data):
         self.message_id = data['message_id']
@@ -149,7 +158,7 @@ class ChatHistory:
     async def to_document(self):
         embedding = await generate_embedding(self.content)
         return Document(
-            page_content=self.content, 
+            page_content=self.content,
             metadata={
                 'id': self.message_id,
                 'channel_name': self.channel_name,

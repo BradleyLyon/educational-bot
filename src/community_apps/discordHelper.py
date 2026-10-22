@@ -1,10 +1,11 @@
-import sys, os, httpx, discord, logging
+import sys
+import os
+import httpx
+import discord
+import logging
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-import numpy as np 
+import numpy as np
 from profanity_check import predict_prob
-from databases.chroma.modelsChroma import (
-    GuildInfo, ChannelInfo, MemberInfoChannel
-)
 from services.nlpTools import TextProcessor
 from utlis.config import PROFANITY_THRESHOLD
 from backend.modelsPydantic import UpdateChatHistory, Message
@@ -13,6 +14,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 nlp_tools = TextProcessor()
 
 # todo: move these later
+
+
 async def send_to_app(route, data):
     async with httpx.AsyncClient(timeout=60.0) as client:
         logging.info(f'route: {route}')
@@ -28,12 +31,14 @@ async def send_to_app(route, data):
             logging.info(f'response code at send app level: {response.status_code}')
     return response
 
+
 async def get_from_app(route, params=None):
     async with httpx.AsyncClient(timeout=60.0) as client:
         return await client.get(
             f"http://localhost:8000/{route}",
             params=params
         )
+
 
 async def update_message(all_messages, bot_user, chunk_size=25):
     for channel_id, messages in all_messages.items():
@@ -47,18 +52,18 @@ async def update_message(all_messages, bot_user, chunk_size=25):
             else:
                 logging.error(f"Failed to update chunk of messages to ChromaDB for channel {channel_id}")
 
+
 async def get_parameters(interaction_data):
     content = interaction_data["content"]
     author = interaction_data["author"]
     channel = interaction_data["channel"]
-    guild = interaction_data["guild"]
     message_id = interaction_data["id"]
     created_at = interaction_data["created_at"]
 
     logging.info(f"Updating message: {content}")
     data = {}
 
-    profanity_scores = await profanity_checker([content]) # returns a numpy array
+    profanity_scores = await profanity_checker([content])  # returns a numpy array
     logging.info(f"Profanity score: {profanity_scores[0]}")
     message_info = {
         "channel_id": channel.id,
@@ -74,6 +79,7 @@ async def get_parameters(interaction_data):
     data[channel.id] = [message_info]
     return data
 
+
 async def get_channels_and_messages(guild, bot_user, limit=500):
     channels = [
         {
@@ -86,7 +92,7 @@ async def get_channels_and_messages(guild, bot_user, limit=500):
 
     all_messages = {}
     all_text_channels = []
-    
+
     for channel in channels:
         if channel['type'] == 'text':
             discord_channel = guild.get_channel(channel['id'])
@@ -110,29 +116,31 @@ async def get_channels_and_messages(guild, bot_user, limit=500):
 
     return all_text_channels, all_messages
 
-async def message_filter(message, bot_user): 
-        # if message is a command and only a command
-        if message.content.startswith('!') and len(message.content) < 10:
-            return False
-        
-        # if message is too short, it's probably meaningless
-        if len(message.content) < 10:
-            return False
 
-        # if message is for listing info
-        if 'following commands' in message.content:
-            return False
+async def message_filter(message, bot_user):
+    # if message is a command and only a command
+    if message.content.startswith('!') and len(message.content) < 10:
+        return False
 
-        # if message is a warning message
-        if 'profanity score' in message.content:
-            return False
-        
-        # if message owner is the bot and less than 50 chars,
-        if message.author == bot_user and len(message.content) < 50:
-            return False
-        
-        # if none of the above conditions are met, return True
-        return True
+    # if message is too short, it's probably meaningless
+    if len(message.content) < 10:
+        return False
+
+    # if message is for listing info
+    if 'following commands' in message.content:
+        return False
+
+    # if message is a warning message
+    if 'profanity score' in message.content:
+        return False
+
+    # if message owner is the bot and less than 50 chars,
+    if message.author == bot_user and len(message.content) < 50:
+        return False
+
+    # if none of the above conditions are met, return True
+    return True
+
 
 async def available_commands():
     commands = (
@@ -151,17 +159,20 @@ async def available_commands():
     return commands
 
 # Calculate the profanity score of a message
+
+
 async def profanity_checker(messages):
     contents = [message for message in messages]
     # save the content in a list; message should be a str
     for message in messages:
         contents.append(message)
 
-    profanity_scores = predict_prob(contents) # numpy list
+    profanity_scores = predict_prob(contents)  # numpy list
     # total_score = sum(profanity_scores)
     # average_score = total_score / len(messages) if messages else 0
 
     return profanity_scores
+
 
 async def store_guild_info(guild, average_score):
     # store only the text channels
@@ -179,6 +190,7 @@ async def store_guild_info(guild, average_score):
     }
     return guild_info
 
+
 async def store_channel_info(channel, guild_id, messages):
     # profanity score is already stored in the message
     profanity_scores = np.array([msg['profanity_score'] for msg in messages])
@@ -188,16 +200,19 @@ async def store_channel_info(channel, guild_id, messages):
     # Extract content from messages
     message_contents = [msg['content'] for msg in messages]
     cleaned_documents, key_phrases, metadata, keywords = await nlp_tools.process_messages(message_contents)
-    
-    logging.info(f"Cleaned documents: {cleaned_documents}\n Key phrases: {key_phrases}\n Metadata: {metadata}\n Keywords: {keywords}") 
 
-    key_phrases_str = [' '.join(phrases) for phrases in key_phrases] 
-    
-    channel_info ={
+    logging.info(
+        f"Cleaned documents: {cleaned_documents}\n Key phrases: {key_phrases}\n "
+        f"Metadata: {metadata}\n Keywords: {keywords}"
+    )
+
+    key_phrases_str = [' '.join(phrases) for phrases in key_phrases]
+
+    channel_info = {
         "channel_id": channel.id,
         "guild_id": guild_id,
         "channel_name": channel.name,
-        "channel_purpose": str(key_phrases_str), 
+        "channel_purpose": str(key_phrases_str),
         "number_of_messages": len(messages),
         "number_of_members": len(set([msg.get('author_id') for msg in messages])),
         "last_message_timestamp": messages[-1].get('timestamp') if messages else None,
@@ -207,11 +222,12 @@ async def store_channel_info(channel, guild_id, messages):
 
     return channel_info
 
+
 async def store_member_info(channel, member, messages, guild_id):
     messages = [msg for msg in messages if msg["author_id"] == member.id]
     if messages == []:
         return None
-    
+
     total_score = sum(msg['profanity_score'] for msg in messages)
     average_score = total_score / len(messages) if messages else 0
 
@@ -226,6 +242,7 @@ async def store_member_info(channel, member, messages, guild_id):
     }
 
     return member_info
+
 
 async def store_channel_list(member, guild, channels):
     channel_ids = [channel.id for channel in channels]

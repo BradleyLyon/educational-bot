@@ -1,6 +1,7 @@
 import PyPDF2
 import asyncio
 
+
 def _extract_pdf_text(file_obj):
     """
     Synchronous helper to extract text from PDF.
@@ -14,6 +15,7 @@ def _extract_pdf_text(file_obj):
     for page in pdf_reader.pages:
         text += page.extract_text() or ""
     return text
+
 
 async def read_pdf_text(file):
     """

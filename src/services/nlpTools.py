@@ -9,7 +9,6 @@ from nltk.corpus import stopwords
 from nltk.stem import WordNetLemmatizer
 from concurrent.futures import ThreadPoolExecutor
 from sklearn.feature_extraction.text import TfidfVectorizer
-from collections import Counter
 
 try:
     _create_unverified_https_context = ssl._create_unverified_context
@@ -22,6 +21,7 @@ else:
 nltk.download('stopwords')
 nltk.download('punkt')
 nltk.download('wordnet')
+
 
 class TextProcessor:
     def __init__(self):
@@ -52,7 +52,7 @@ class TextProcessor:
         loop = asyncio.get_event_loop()
         with ThreadPoolExecutor() as pool:
             result = await loop.run_in_executor(pool, self.preprocess_text, text)
-        
+
         result = [token for token in result if 3 <= len(token) <= 20]
         cleaned_text = ' '.join(result)
         return cleaned_text
@@ -68,19 +68,19 @@ class TextProcessor:
     def extract_metadata(self, text):
         doc = self.nlp(text)
         meta_data = [{"text": ent.text, "label": ent.label_} for ent in doc.ents]
-        
+
         # Filter out undesired labels
         filtered_meta_data = [
-            meta for meta in meta_data 
+            meta for meta in meta_data
             if meta['label'] not in ["CARDINAL", "DATE", "TIME", "QUANTITY"]
         ]
-        
+
         if not filtered_meta_data:  # Check if filtered metadata is empty
             return None
-        
+
         meta_data_json = json.dumps(filtered_meta_data)
         print(f"Metadata: {meta_data_json}")
-        
+
         return meta_data_json
 
     async def async_extract_metadata(self, text):
@@ -104,7 +104,7 @@ class TextProcessor:
     def extract_key_phrases(self, text):
         doc = self.nlp(text)
         key_phrases = [
-            chunk.text for chunk in doc.noun_chunks 
+            chunk.text for chunk in doc.noun_chunks
             if 3 <= len(chunk.text) <= 20
         ]
         key_phrases = [phrase for phrase in key_phrases if len(phrase) >= 1]
@@ -112,7 +112,7 @@ class TextProcessor:
 
     async def async_extract_key_phrases(self, text):
         return await asyncio.to_thread(self.extract_key_phrases, text)
-        
+
     # ---------- Processing Messages ---------- #
     async def process_messages(self, contents):
         # Preprocess the messages
@@ -136,7 +136,7 @@ class TextProcessor:
 
 # # Example usage
 # if __name__ == "__main__":
-#     documents = ['bot removed channel type invite add bot back', 'doctorpatient channel interaction two user weiiiiiii_ therealjeffbezos user weiiiiiii_ initiated conversation greeting doctor asking permission enter conversation doctor proceeded inquire user symptom focusing stomach pain dizziness user mentioned experiencing stomach ache dizziness day examination doctor determined user likely stomach infection food poisoning doctor asked user recent diet user mentioned consuming food stall fair could led food poisoning due unhygienic condition based symptom information provided doctor provided diagnosis advised user accordingly conversation also included user expressing gratitude confirming location pain stomach additionally multiple instance user weiiiiiii_ repeatedly asked c going channel indicating query ongoing activity discussion channel', 'c going channel', 'source boom construction competition http manualegpolyeduindexphpboom_construction_competition', 'boom construction competition lab activity team design assemble boom lift heavy object competition judge boom based factor like mass length anchor time mass support without deflecting rule include anchoring boom within 2 minute specific dimension boom extension starting height limitation cutting dowel material behavior load aging must considered design improvement optimize boom performance competition encourages critical thinking material selection loadbearing capacity structural integrity handson way student apply engineering principle practical setting', 'g tell u boom construction competition', 'source boom construction competition http manualegpolyeduindexphpboom_construction_competition', 'boom construction competition lab 7 specific rule must adhered order qualify competition key rule need follow 1 boom must anchored white plastic anchorage provided 2 dowel must used asis cut 3 boom must extend least 15 meter horizontally front edge anchorage 4 boom must start least 030 meter ground adding 15 gram preload 5 boom must anchored 2 minute le 6 boom may touch anything anchorage 7 boom performance assessed based anchor time boom mass boom length mass support deflecting 020 meter vertically 8 team use number dowel long total length le equal length 4 uncut dowel following rule ensure boom design eligible competition', 'g currently working lab 7 competing boom construction competition competition rule follow', 'doctorpatient channel interaction user weiiiiiii_ doctor user initially greeted doctor asked permission enter conversation doctor inquired user symptom specifically focusing stomach pain dizziness user mentioned experiencing stomach ache dizziness day examination doctor determined user likely stomach infection food poisoning doctor asked user recent diet user mentioned consuming food stall fair could led food poisoning due unhygienic condition based symptom information provided doctor provided diagnosis advised user accordingly conversation also included user expressing gratitude confirming location pain stomach additionally separate query user weiiiiiii_ boom construction competition asked information another user leeden mentioned working lab 7 participating boom construction competition inquiring competition rule follow', 'c going channel', 'source boom construction competition http manualegpolyeduindexphpboom_construction_competition', 'boom construction competition lab activity team design assemble boom lift heavy object competition judge boom based factor like boom mass length anchor time mass support without deflecting rule include anchoring boom within 2 minute specific dimension restriction cutting dowel material behavior load aging must considered design improvement optimize boom performance load direction stress boom crucial deviation rule lead disqualification overall competition challenge student apply engineering principle create efficient effective boom', 'g tell u boom construction competition', 'source boom construction competition http manualegpolyeduindexphpboom_construction_competition', 'boom construction competition lab 7 specific rule must followed qualify competition rule include anchoring boom white plastic anchorage provided using dowel without cutting ensuring boom extends least 15m horizontally anchorage starting boom least 030m ground adding 15 gram preload anchoring boom 2 minute le ensuring boom touch anything anchorage assessing boom performance based anchor time boom mass boom length mass support deflecting 020m vertically additionally team use number dowel long total length le equal length 4 uncut dowel rule crucial follow avoid disqualification ensure fair competition', 'g currently working lab 7 competing boom construction competition competition rule follow', 'doctorpatient channel user weiiiiiii_ interacting doctor user initially greeted doctor asked permission enter conversation doctor proceeded ask user symptom specifically focusing stomach pain dizziness user mentioned experiencing stomach ache dizziness day upon examination doctor determined user likely stomach infection food poisoning doctor inquired user recent diet user mentioned consuming food stall fair could led food poisoning due unhygienic condition doctor provided diagnosis advised user accordingly', 'c going channel', 'going channel', 'okay doctor thank', 'good prescribing medicine one week come back checkup next week please try avoid spicy fried food', 'think never eat unhygienic place future', 'okay probably suffering food poisoning since food stall fair quite unhygienic high chance uncovered food might caused food poisoning', 'actually went fair last week ate food stall', 'well suffering stomach infection reason stomach ache also getting dizzy change diet recently something unhealthy', 'yes doctor pain sharpest', 'okay let check applies pressure stomach check pain hurt', 'yes doctor feeling well past day stomach ache day feeling bit dizzy since yesterday', 'good morning look quite pale morning', 'good morning doctor may come']
+#     documents = ['bot removed channel type invite add bot back', 'doctorpatient channel interaction two user weiiiiiii_ therealjeffbezos user weiiiiiii_ initiated conversation greeting doctor asking permission enter conversation doctor proceeded inquire user symptom focusing stomach pain dizziness user mentioned experiencing stomach ache dizziness day examination doctor determined user likely stomach infection food poisoning doctor asked user recent diet user mentioned consuming food stall fair could led food poisoning due unhygienic condition based symptom information provided doctor provided diagnosis advised user accordingly conversation also included user expressing gratitude confirming location pain stomach additionally multiple instance user weiiiiiii_ repeatedly asked c going channel indicating query ongoing activity discussion channel', 'c going channel', 'source boom construction competition http manualegpolyeduindexphpboom_construction_competition', 'boom construction competition lab activity team design assemble boom lift heavy object competition judge boom based factor like mass length anchor time mass support without deflecting rule include anchoring boom within 2 minute specific dimension boom extension starting height limitation cutting dowel material behavior load aging must considered design improvement optimize boom performance competition encourages critical thinking material selection loadbearing capacity structural integrity handson way student apply engineering principle practical setting', 'g tell u boom construction competition', 'source boom construction competition http manualegpolyeduindexphpboom_construction_competition', 'boom construction competition lab 7 specific rule must adhered order qualify competition key rule need follow 1 boom must anchored white plastic anchorage provided 2 dowel must used asis cut 3 boom must extend least 15 meter horizontally front edge anchorage 4 boom must start least 030 meter ground adding 15 gram preload 5 boom must anchored 2 minute le 6 boom may touch anything anchorage 7 boom performance assessed based anchor time boom mass boom length mass support deflecting 020 meter vertically 8 team use number dowel long total length le equal length 4 uncut dowel following rule ensure boom design eligible competition', 'g currently working lab 7 competing boom construction competition competition rule follow', 'doctorpatient channel interaction user weiiiiiii_ doctor user initially greeted doctor asked permission enter conversation doctor inquired user symptom specifically focusing stomach pain dizziness user mentioned experiencing stomach ache dizziness day examination doctor determined user likely stomach infection food poisoning doctor asked user recent diet user mentioned consuming food stall fair could led food poisoning due unhygienic condition based symptom information provided doctor provided diagnosis advised user accordingly conversation also included user expressing gratitude confirming location pain stomach additionally separate query user weiiiiiii_ boom construction competition asked information another user leeden mentioned working lab 7 participating boom construction competition inquiring competition rule follow', 'c going channel', 'source boom construction competition http manualegpolyeduindexphpboom_construction_competition', 'boom construction competition lab activity team design assemble boom lift heavy object competition judge boom based factor like boom mass length anchor time mass support without deflecting rule include anchoring boom within 2 minute specific dimension restriction cutting dowel material behavior load aging must considered design improvement optimize boom performance load direction stress boom crucial deviation rule lead disqualification overall competition challenge student apply engineering principle create efficient effective boom', 'g tell u boom construction competition', 'source boom construction competition http manualegpolyeduindexphpboom_construction_competition', 'boom construction competition lab 7 specific rule must followed qualify competition rule include anchoring boom white plastic anchorage provided using dowel without cutting ensuring boom extends least 15m horizontally anchorage starting boom least 030m ground adding 15 gram preload anchoring boom 2 minute le ensuring boom touch anything anchorage assessing boom performance based anchor time boom mass boom length mass support deflecting 020m vertically additionally team use number dowel long total length le equal length 4 uncut dowel rule crucial follow avoid disqualification ensure fair competition', 'g currently working lab 7 competing boom construction competition competition rule follow', 'doctorpatient channel user weiiiiiii_ interacting doctor user initially greeted doctor asked permission enter conversation doctor proceeded ask user symptom specifically focusing stomach pain dizziness user mentioned experiencing stomach ache dizziness day upon examination doctor determined user likely stomach infection food poisoning doctor inquired user recent diet user mentioned consuming food stall fair could led food poisoning due unhygienic condition doctor provided diagnosis advised user accordingly', 'c going channel', 'going channel', 'okay doctor thank', 'good prescribing medicine one week come back checkup next week please try avoid spicy fried food', 'think never eat unhygienic place future', 'okay probably suffering food poisoning since food stall fair quite unhygienic high chance uncovered food might caused food poisoning', 'actually went fair last week ate food stall', 'well suffering stomach infection reason stomach ache also getting dizzy change diet recently something unhealthy', 'yes doctor pain sharpest', 'okay let check applies pressure stomach check pain hurt', 'yes doctor feeling well past day stomach ache day feeling bit dizzy since yesterday', 'good morning look quite pale morning', 'good morning doctor may come']  # noqa: E501
 
 #     processor = TextProcessor()
 #     cleaned_documents, key_phrases, metadata, keywords = asyncio.run(processor.process_messages(documents))

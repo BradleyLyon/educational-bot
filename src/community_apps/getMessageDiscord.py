@@ -1,15 +1,15 @@
-import json, os, discord, logging, httpx, time, asyncio
-from discord.ext import commands
+import discord
+import logging
+import httpx
+import asyncio
 from discord import app_commands
-from profanity_check import predict, predict_prob
 
-from utlis.config import require_discord_token, PROFANITY_THRESHOLD
+from utlis.config import PROFANITY_THRESHOLD
 from community_apps.discordHelper import (
     send_to_app, update_message, get_channels_and_messages, message_filter, available_commands,
     store_guild_info, store_channel_info, store_member_info, store_channel_list, get_parameters,
     profanity_checker, get_from_app
 )
-from backend.modelsPydantic import Message, UpdateChatHistory
 from router.utterances import UTTERANCES
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -53,7 +53,7 @@ async def send_in_chunks(destination, text, chunk_size: int = 1900):
             out.append(p)
         else:
             for i in range(0, len(p), chunk_size):
-                out.append(p[i:i+chunk_size])
+                out.append(p[i:i + chunk_size])
 
     for chunk in out:
         await destination.send(chunk)
@@ -109,16 +109,19 @@ class DiscordBot:
 
             if message.content:
                 logging.info(f"Direct content access: {message.content}")
-                self.message_global = message       
+                self.message_global = message
 
                 try:
                     profanity_scores = await profanity_checker([message.content])
                     profanity_score = profanity_scores[0]
-                    
+
                     if profanity_score > PROFANITY_THRESHOLD:
                         try:
                             await message.delete()
-                            warning_message = f"{message.author.mention} your message is removed due to high profanity score: {int(profanity_score*100)}"
+                            warning_message = (
+                                f"{message.author.mention} your message is removed due to high profanity score: "
+                                f"{int(profanity_score * 100)}"
+                            )
                             await message.channel.send(warning_message)
                         except Exception as e:
                             logging.error(f"Error with deleting message: {e}")
@@ -130,13 +133,14 @@ class DiscordBot:
                 except Exception as e:
                     logging.error(f"Error with updating parameters: {e}")
 
-            if message.content.startswith('!'): 
+            if message.content.startswith('!'):
                 await message.channel.send("Use / to access commands, and /info to see available commands.")
-            
+
             await self.bot.process_commands(message)
 
-
-        @self.tree.command(name="setup", description="Use ONCE to set up the server information and update chat history")
+        @self.tree.command(
+            name="setup", description="Use ONCE to set up the server information and update chat history"
+        )
         async def setup(interaction: discord.Interaction):
             await self.update_server_info(interaction)
 
@@ -195,7 +199,9 @@ class DiscordBot:
         @self.tree.command(name="remove", description="Remove the bot from the channel")
         async def remove(interaction: discord.Interaction):
             self.approved_channels.remove(interaction.channel.id)
-            await interaction.response.send_message("Bot removed from this channel. \nType << /invite >> to add the bot back.")
+            await interaction.response.send_message(
+                "Bot removed from this channel. \nType << /invite >> to add the bot back."
+            )
 
         @self.tree.command(name="load", description="Use ONCE to load course materials from course website")
         async def load_pdf(interaction: discord.Interaction):
@@ -205,7 +211,7 @@ class DiscordBot:
                 await interaction.followup.send("PDFs loaded successfully.")
             else:
                 await interaction.followup.send("Failed to load PDFs.")
-        
+
         @self.bot.command(name="upload")
         async def upload(ctx, collection: str):
             # Only respond to messages with attachments
@@ -249,7 +255,7 @@ class DiscordBot:
         @app_commands.describe(query="The query you want to ask")
         async def channel(interaction: discord.Interaction, query: str):
             await self.handle_query(interaction, 'channel_query', query)
-        
+
         @self.tree.command(name="create_collection", description="Create a collection to store material")
         @app_commands.describe(collection_name="The name for your material")
         @app_commands.describe(description="The description for your collection")
@@ -260,7 +266,7 @@ class DiscordBot:
                 logging.info(getattr(response, 'text', str(response)))
                 await interaction.followup.send(f"Failed to create collection `{collection_name}`.")
                 return
-            
+
             # Fetch the utterances that were generated by the backend
             utterances = await UTTERANCES.get(collection_name)
             if utterances:
@@ -268,7 +274,7 @@ class DiscordBot:
                 logging.info(f"Stored utterances for collection {collection_name}")
             else:
                 logging.warning(f"No utterances found for collection {collection_name}")
-            
+
             await interaction.followup.send(f"Collection `{collection_name}` created successfully.")
 
         @self.tree.command(name="get_collections", description="Retrieve all of the existing collections")
@@ -293,7 +299,7 @@ class DiscordBot:
                 await interaction.followup.send(f"**Collections:**\n{formatted}")
             else:
                 await interaction.followup.send("Failed to retrieve collections.")
-            
+
         @self.tree.command(name="get_collection_info", description="Retrieve all of the material of collection")
         @app_commands.describe(collection_name="The name for the collection")
         async def get_collection_info(interaction: discord.Interaction, collection_name: str):
@@ -312,13 +318,14 @@ class DiscordBot:
                     f"**Docs:** {collection.get('document_count', 0)}\n"
                     f"{'**Created:** ' + str(collection['created_at']) if collection.get('created_at') else ''}\n"
                     f"{'**Metadata:** ' + str(collection['metadata']) if collection.get('metadata') else ''}"
-                    f"{'**Doc_Info:** ' + str(collection['sample_documents']) if collection.get('sample_documents') else ''}\n"
+                    f"{'**Doc_Info:** ' + str(collection['sample_documents']) if collection.get('sample_documents') else ''}\n"  # noqa: E501
 
                 )
 
                 await interaction.followup.send(formatted)
             else:
                 await interaction.followup.send("Failed to retrieve collection info.")
+
         @self.bot.command(name="grade")
         async def grade(ctx):
             # Only respond to messages with attachments
@@ -403,7 +410,7 @@ class DiscordBot:
             logging.error(f"Error with updating server information: {e}")
             await interaction.followup.send("Failed to update server information.")
 
-    async def handle_query(self, interaction: discord.Interaction, query_type, query): 
+    async def handle_query(self, interaction: discord.Interaction, query_type, query):
         current_author = interaction.user
         logging.info(f"Received {query_type} command")
         logging.info(f"Query: {query}")
@@ -413,9 +420,9 @@ class DiscordBot:
             'channel_id': interaction.channel.id,
             'query': query
         }
-        
+
         await interaction.response.send_message(f"/{query_type} {query}")
-        
+
         # Calculate profanity score for the query
         profanity_scores = await profanity_checker([query])
         profanity_score = profanity_scores[0]
@@ -432,13 +439,14 @@ class DiscordBot:
 
         logging.info(f"Message info: {message_info}")
 
-
         if profanity_score > PROFANITY_THRESHOLD:
-            await interaction.followup.send(f"{current_author.mention} your query has a high profanity score: {int(profanity_score*100)}")
+            await interaction.followup.send(
+                f"{current_author.mention} your query has a high profanity score: {int(profanity_score * 100)}"
+            )
             return
 
         asyncio.create_task(update_message(message_info, self.bot.user))
-        
+
         response = await send_to_app(query_type, data)
 
         logging.info(f"Attempting send to app: {response}, {response.status_code}")
@@ -474,10 +482,3 @@ class DiscordBot:
             return []
 
         return pdf_attachments
-
-
-
-
-
-        
- 

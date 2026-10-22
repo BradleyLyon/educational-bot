@@ -8,7 +8,7 @@ from databases.chroma.crudChroma import CRUD
 async def test_chroma_crud_basic():
     crud = CRUD()
     collection_name = f"test_collection_{uuid.uuid4()}"
-    
+
     try:
         # Dummy document and embedding
         dummy_doc = type("Doc", (), {})()
@@ -35,14 +35,14 @@ async def test_chroma_crud_basic():
         results_by_id = await crud.get_data_by_id(collection_name, [dummy_doc.metadata["id"]])
         assert results_by_id is not None
         assert "Hello world" in results_by_id["documents"][0]
-    
+
         # List collections includes the new one
         collections = await crud.list_collections()
 
         assert any(
             collection["name"] == collection_name
             for collection in collections
-            )
+        )
 
         # Get all documents in collection
         all_docs = await crud.get_all_documents(collection_name)
@@ -80,9 +80,3 @@ async def test_delete_collection_removes_it():
         collection["name"] == collection_name
         for collection in collections
     )
-
-
-
-
-
-

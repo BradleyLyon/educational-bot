@@ -7,8 +7,8 @@ load_dotenv()
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 DB_PATH = os.getenv("DB_PATH")
-PROFANITY_THRESHOLD = float(os.getenv("PROFANITY_THRESHOLD","0.7"))
-DISTANCE_THRESHOLD = float(os.getenv("DISTANCE_THRESHOLD","0.25"))
+PROFANITY_THRESHOLD = float(os.getenv("PROFANITY_THRESHOLD", "0.7"))
+DISTANCE_THRESHOLD = float(os.getenv("DISTANCE_THRESHOLD", "0.25"))
 
 POSTGRES_USER = os.getenv("POSTGRES_USER", "postgres")
 POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD")
@@ -28,6 +28,7 @@ DATA_DIR = os.getenv(
 
 # Ensure data directory exists
 os.makedirs(DATA_DIR, exist_ok=True)
+
 
 def require_openai_api_key() -> str:
     if not OPENAI_API_KEY:

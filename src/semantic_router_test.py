@@ -16,6 +16,7 @@ test_queries = {
     "professor": "show me the progress report for my students",
 }
 
+
 def test_role_based_queries():
     for role, payload in mock_payloads.items():
         query = test_queries[role]
@@ -32,7 +33,7 @@ def test_role_based_queries():
                     "channel_id": 456
                 }
             )
-        
+
         # Print helpful debug info *before* the assertion
         print(f"\n=== TESTING ROLE: {role.upper()} ===")
         print(f"Query: \"{query}\"")
@@ -40,11 +41,11 @@ def test_role_based_queries():
         print(f"Response Body: {response.text}")
 
         assert response.status_code == 200, f"{role} test failed with status {response.status_code}: {response.text}"
-        
+
         data = response.json()
         assert "answer" in data, f"{role} response missing 'answer'key. Got: {data}"
-        
-        print(f"Result: PASSED")
+
+        print("Result: PASSED")
 
 
 def test_invalid_and_missing_tokens():
@@ -64,12 +65,13 @@ def test_invalid_and_missing_tokens():
         response = client.post(
             "/query",
             headers={"Authorization": "Bearer invalidtoken"},
-            json={"query": "any query", "guild_id": 0, "channel_id": 0} 
+            json={"query": "any query", "guild_id": 0, "channel_id": 0}
         )
     assert response.status_code in [401], f"Invalid token test failed: {response.status_code}"
     print("\n=== INVALID TOKEN RESPONSE ===")
     print("Status code:", response.status_code)
     print("Response JSON:", response.json())
+
 
 if __name__ == "__main__":
     print("Starting role-based query tests...")

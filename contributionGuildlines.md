@@ -54,18 +54,11 @@ CI runs `flake8 src/` as a **blocking** step in both workflows. The rules it
 enforces live in [`.flake8`](.flake8) at the repo root, so local runs and CI
 always use the same rules.
 
-**Enforced today** (errors that would crash at runtime):
-
-| Code | Meaning |
-|------|---------|
-| `E9`  | Syntax / compile errors |
-| `F63` | Invalid comparisons (e.g. `x is "literal"`) |
-| `F7`  | Syntax errors found by pyflakes (`break` outside a loop, etc.) |
-| `F82` | Undefined names |
-
-**Not enforced yet:** unused imports, whitespace, and line-length rules. CI
-prints them in a non-blocking "Style report" step so they stay visible; they
-will be turned on once the repository passes them.
+**What is enforced:** flake8's full default rule set (pyflakes `F` checks for
+bugs and dead code, plus pycodestyle `E`/`W` style checks) with a
+**120-character** line limit. A few narrow, commented exceptions are listed in
+`per-file-ignores` (imports after `sys.path` setup, and LLM prompt text whose
+exact formatting is sent to the model).
 
 **Before opening a PR**, run from the repo root with your venv active:
 
@@ -74,5 +67,15 @@ pip install flake8==7.4.1
 flake8 src/
 ```
 
-**Changing the rules:** only add a code to `select` in `.flake8` after
-`flake8 src/` passes with it.
+Most style problems can be fixed automatically:
+
+```bash
+pip install autopep8
+autopep8 --in-place --recursive --max-line-length 120 src/
+```
+
+Review the result with `git diff` before committing.
+
+**Exceptions:** fix the code when you can. If one line genuinely needs an
+exception, add `# noqa: <CODE>` to that line. Add a `per-file-ignores` entry
+in `.flake8` only with a comment explaining why.
